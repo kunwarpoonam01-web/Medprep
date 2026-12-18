@@ -1,0 +1,2660 @@
+I have updated **only the Question Maker** (while keeping your **Profile section**, **Journey / 19 Subjects**, **PYQs**, **Theme**, and **iPhone PWA** features completely unchanged) to add:
+
+1. **Gold Standard Book Vault (Upload & Book-Only Mode):**
+   - Upload your Gold Standard Book (**PDF up to 50 MB / 1,000 pages per file**, or **TXT/MD** notes) right inside **Question Maker**.
+   - Books are stored permanently on your iPhone using **IndexedDB** (not cleared on refresh), so you upload once and practice anytime without re-uploading.
+   - Select **Gold Standard Book Only** to force Gemini to generate MCQs **strictly and exclusively from that uploaded book** (zero outside hallucinations) and cite the chapter/page/section in every explanation.
+   - *(Note on huge whole textbooks: Because this is a zero-server single-file iPhone app and Gemini caps individual PDFs at **50 MB / 1,000 pages**, if you have a massive 200 MB textbook like full Robbins or Harrison, split it into chapter/system PDFs under 50 MB each—or if you ever want a dedicated cloud server for 500 MB+ single PDFs later, we can pair this with a backend.)*
+
+2. **Recent Exam Question Trend Basis (2024–2026):**
+   - Choose a **Recent Exam Trend Profile** (**NEET PG**, **FMGE**, or **INI-CET** 2024–2026 framing styles—e.g., *Next best step in management*, *integrated clinical vignettes*, *multi-concept mechanisms*, *named signs/DOC*).
+   - Optionally pull in your own **PYQs Tab Notes** for that subject + paste/type **Recent Recall / Pattern Notes** (e.g., *"Focus on staging, ECG clues, and contraindications"*), so the AI frames questions the way recent exams ask them while pulling **100% of medical facts strictly from your Gold Standard Book**.
+
+Here is your complete updated `index.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MedPrep 19" />
+  <meta name="theme-color" content="#0f172a" id="meta-theme-color" />
+  <title>MedPrep 19 — FMGE &amp; NEET PG Tracker</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .pt-safe {
+      padding-top: max(12px, var(--sat));
+    }
+    .pb-safe-nav {
+      padding-bottom: max(10px, var(--sab));
+    }
+    .pb-main-safe {
+      padding-bottom: calc(88px + var(--sab));
+    }
+    /* Prevent iOS Safari zoom on input focus */
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+    @media (min-width: 640px) {
+      input.sm-text, textarea.sm-text, select.sm-text {
+        font-size: 14px !important;
+      }
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    button, a, label {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-[100dvh] transition-colors duration-200 antialiased">
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 pt-safe">
+    <div class="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-3-3v6m-7.5 3.75A2.25 2.25 0 012.25 16.5v-9A2.25 2.25 0 014.5 5.25h15a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-15z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight truncate">MedPrep 19</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">FMGE &amp; NEET PG Companion</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-install-ios" onclick="openInstallModal()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+          Install App
+        </button>
+        <button id="btn-header-profile" onclick="openProfileModal()" aria-label="Profile" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 text-xs font-bold">
+          <!-- Populated dynamically -->
+        </button>
+        <button onclick="toggleTheme()" aria-label="Toggle Dark/Light Theme" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+        <button onclick="openSettingsModal()" aria-label="Settings and Backup" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="app-main" class="max-w-2xl mx-auto px-4 pt-4 pb-main-safe"></main>
+
+  <!-- Bottom Navigation Bar (Mobile-First) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe-nav">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 h-14">
+      <button onclick="switchTab('journey')" id="nav-journey" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+        </svg>
+        <span>Journey</span>
+      </button>
+
+      <button onclick="switchTab('pyqs')" id="nav-pyqs" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+        </svg>
+        <span>PYQs</span>
+      </button>
+
+      <button onclick="switchTab('quiz')" id="nav-quiz" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+        </svg>
+        <span>Question Maker</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"></div>
+  </div>
+
+<script>
+// ============================================================================
+// 1. SUBJECT DEFINITIONS (All 19 Indian PG / FMGE Medical Subjects)
+// ============================================================================
+const SUBJECTS = [
+  { id: 'anatomy', name: 'Anatomy', short: 'ANAT', phase: 'Pre-Clinical', starterTopics: ['General Anatomy', 'Upper Limb', 'Lower Limb', 'Thorax', 'Abdomen & Pelvis', 'Head & Neck', 'Neuroanatomy', 'Embryology & Histology'] },
+  { id: 'physiology', name: 'Physiology', short: 'PHYS', phase: 'Pre-Clinical', starterTopics: ['General & Nerve-Muscle', 'CVS Physiology', 'Respiratory System', 'Renal Physiology', 'GI Physiology', 'Endocrine & Reproductive', 'CNS & Special Senses'] },
+  { id: 'biochemistry', name: 'Biochemistry', short: 'BIOC', phase: 'Pre-Clinical', starterTopics: ['Enzymes & Vitamins', 'Carbohydrate Metabolism', 'Lipid Metabolism', 'Amino Acid & Protein', 'Molecular Biology & Genetics', 'Heme & Purine Metabolism'] },
+  { id: 'pathology', name: 'Pathology', short: 'PATH', phase: 'Para-Clinical', starterTopics: ['Cell Injury & Adaptation', 'Inflammation & Repair', 'Hemodynamics', 'Immunity & Genetics', 'Neoplasia', 'Hematology', 'Systemic Pathology'] },
+  { id: 'pharmacology', name: 'Pharmacology', short: 'PHAR', phase: 'Para-Clinical', starterTopics: ['General Pharmacology', 'ANS & Autocoids', 'CVS & Renal Drugs', 'CNS Drugs', 'Antimicrobials', 'Chemotherapy & Immunomodulators', 'Endocrine Drugs'] },
+  { id: 'microbiology', name: 'Microbiology', short: 'MICR', phase: 'Para-Clinical', starterTopics: ['General Micro & Immunology', 'Bacteriology (Gram +ve/-ve)', 'Mycobacteria & Spirochetes', 'Virology', 'Mycology', 'Parasitology', 'Hospital Infection & BMW'] },
+  { id: 'forensic', name: 'Forensic Medicine', short: 'FMT', phase: 'Para-Clinical', starterTopics: ['Identification & Thanatology', 'Autopsy & Asphyxia', 'Mechanical & Firearm Injuries', 'Sexual Offences & Infanticide', 'Forensic Psychiatry & Law', 'Toxicology'] },
+  { id: 'psm', name: 'Community Medicine (PSM)', short: 'PSM', phase: 'Para-Clinical', starterTopics: ['Concepts of Health & Epidemiology', 'Biostatistics & Screening', 'Communicable Diseases', 'NCDs & National Health Programs', 'MCH, Nutrition & Demography', 'Environment, Disaster & BMW'] },
+  { id: 'ent', name: 'ENT', short: 'ENT', phase: 'Clinical', starterTopics: ['Ear Anatomy & Audiology', 'CSOM, Otosclerosis & Vertigo', 'Nose & Paranasal Sinuses', 'Pharynx & Larynx', 'Head & Neck Spaces'] },
+  { id: 'ophthalmology', name: 'Ophthalmology', short: 'OPHT', phase: 'Clinical', starterTopics: ['Optics & Refraction', 'Conjunctiva & Cornea', 'Lens & Cataract', 'Glaucoma', 'Uvea & Retina', 'Neuro-Ophthalmology & Squint'] },
+  { id: 'medicine', name: 'General Medicine', short: 'MED', phase: 'Clinical', starterTopics: ['Cardiology & ECG', 'Pulmonology', 'Nephrology & Electrolytes', 'Gastroenterology & Hepatology', 'Neurology', 'Endocrinology & Diabetes', 'Rheumatology & Infectious Diseases'] },
+  { id: 'surgery', name: 'General Surgery', short: 'SURG', phase: 'Clinical', starterTopics: ['Shock, Trauma & Burns', 'Thyroid, Parathyroid & Breast', 'Esophagus, Stomach & GI', 'Hepatobiliary & Pancreas', 'Urology & Hernias', 'Vascular & Neurosurgery'] },
+  { id: 'obgyn', name: 'Obstetrics & Gynecology', short: 'OBGY', phase: 'Clinical', starterTopics: ['Antenatal Care & Pelvis', 'Obstetric Complications (APH/PPH/PIH)', 'Labor & Fetal Monitoring', 'Gynecologic Endocrinology & Infertility', 'Pelvic Infections & Prolapse', 'Gynecologic Oncology'] },
+  { id: 'pediatrics', name: 'Pediatrics', short: 'PEDS', phase: 'Clinical', starterTopics: ['Growth & Development', 'Neonatology & Resuscitation', 'Immunization & Nutrition', 'Pediatric Cardiology & Resp', 'Pediatric Nephro, Neuro & Genetics'] },
+  { id: 'orthopedics', name: 'Orthopedics', short: 'ORTH', phase: 'Clinical', starterTopics: ['Bone Healing & General Trauma', 'Upper & Lower Limb Fractures', 'Spine & Peripheral Nerve Injuries', 'Bone Tumors & Infections', 'Pediatric Orthopedics & Metabolic Bone'] },
+  { id: 'dermatology', name: 'Dermatology', short: 'DERM', phase: 'Clinical', starterTopics: ['Skin Lesions & Papulosquamous', 'Infections (Leprosy, Fungal, Viral)', 'Vesiculobullous & Autoimmune', 'STIs & Pigmentary Disorders', 'Hair, Nail & Drug Reactions'] },
+  { id: 'psychiatry', name: 'Psychiatry', short: 'PSYC', phase: 'Clinical', starterTopics: ['Psychopathology & Schizophrenia', 'Mood & Anxiety Disorders', 'Substance Use Disorders', 'Organic & Sleep Disorders', 'Child Psychiatry & Therapies'] },
+  { id: 'radiology', name: 'Radiology', short: 'RADI', phase: 'Clinical', starterTopics: ['X-Ray Basics & Chest/Abdomen', 'CT & MRI Principles', 'Neuroradiology & MSK Signs', 'OBGYN Ultrasound', 'Nuclear Medicine & Radiotherapy'] },
+  { id: 'anesthesia', name: 'Anesthesia', short: 'ANES', phase: 'Clinical', starterTopics: ['Pre-op Assessment & Airway', 'Inhalational & IV Anesthetics', 'Muscle Relaxants & Local Anesthetics', 'Spinal & Epidural Blocks', 'CPR, ICU & Mechanical Ventilation'] }
+];
+
+const EXAM_TREND_PROFILES = {
+  'NEET PG Recent (2024–2026)': 'Frame questions in the recent NEET PG (2024–2026) style: 3–5 line clinical vignettes with patient age/sex/vitals/investigation values, focusing on "Next best step in management", "Most likely diagnosis", "Drug of choice / Contraindication", and integrated basic-to-clinical reasoning rather than isolated one-word trivia.',
+  'FMGE Recent (2024–2026)': 'Frame questions in the recent FMGE (2024–2026) style: focused clinical scenarios + high-yield direct correlates, testing classic named signs, triads, diagnostic criteria, management algorithms, national health programs/guidelines, and crisp clinical differentiation.',
+  'INI-CET Recent (2024–2026)': 'Frame questions in the recent INI-CET (2024–2026) style: conceptually deep stems, mechanism-level reasoning, subtle differential diagnoses, staging/classification thresholds, and multi-concept integration.'
+};
+
+const PYQ_EXAMS = ['FMGE', 'NEET PG', 'INI-CET'];
+const PYQ_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
+const STORAGE_KEY = 'medprep19_state_v1';
+
+// ============================================================================
+// 2. INDEXEDDB GOLD STANDARD BOOK VAULT
+// ============================================================================
+const BOOKS_DB_NAME = 'medprep19_books_db';
+const BOOKS_STORE_NAME = 'books';
+let booksDbInstance = null;
+let booksVault = []; // metadata list loaded from IndexedDB
+
+function openBooksDb() {
+  return new Promise((resolve, reject) => {
+    if (booksDbInstance) return resolve(booksDbInstance);
+    const req = indexedDB.open(BOOKS_DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(BOOKS_STORE_NAME)) {
+        db.createObjectStore(BOOKS_STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = (e) => {
+      booksDbInstance = e.target.result;
+      resolve(booksDbInstance);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function loadBooksVault() {
+  try {
+    const db = await openBooksDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(BOOKS_STORE_NAME, 'readonly');
+      const store = tx.objectStore(BOOKS_STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const list = (req.result || []).map(b => ({
+          id: b.id,
+          title: b.title,
+          subject: b.subject,
+          fileName: b.fileName,
+          mimeType: b.mimeType,
+          sizeBytes: b.sizeBytes,
+          uploadedAt: b.uploadedAt
+        }));
+        booksVault = list.sort((a, b) => (b.uploadedAt || '').localeCompare(a.uploadedAt || ''));
+        resolve(booksVault);
+      };
+      req.onerror = () => resolve([]);
+    });
+  } catch (e) {
+    console.warn('IndexedDB unavailable:', e);
+    return [];
+  }
+}
+
+async function getBookRecordById(id) {
+  const db = await openBooksDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(BOOKS_STORE_NAME, 'readonly');
+    const req = tx.objectStore(BOOKS_STORE_NAME).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveBookRecord(record) {
+  const db = await openBooksDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(BOOKS_STORE_NAME, 'readwrite');
+    tx.objectStore(BOOKS_STORE_NAME).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function deleteBookRecord(id) {
+  const db = await openBooksDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(BOOKS_STORE_NAME, 'readwrite');
+    tx.objectStore(BOOKS_STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function formatFileSize(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('Failed to read uploaded book file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// ============================================================================
+// 3. STATE & PERSISTENCE
+// ============================================================================
+function createDefaultState() {
+  const subjects = {};
+  const pyqs = {};
+  SUBJECTS.forEach(s => {
+    subjects[s.id] = {
+      finalizedSource: '',
+      manualMode: false,
+      tracks: {
+        videos: { done: 0, total: 10 },
+        notes: { done: 0, total: 10 },
+        qbank: { done: 0, total: 100 }
+      },
+      topics: []
+    };
+    pyqs[s.id] = {
+      note: '',
+      entries: {},
+      customYears: []
+    };
+  });
+
+  return {
+    theme: 'dark',
+    profile: {
+      name: '',
+      dob: '',
+      registeredAt: ''
+    },
+    activeTab: 'journey',
+    journeyView: 'home', // 'home' | 'subjects'
+    journeyFilter: 'all',
+    journeySearch: '',
+    expandedSubjectId: null,
+    pyqExamFilter: 'ALL',
+    pyqSearch: '',
+    pyqExpandedSubjectId: null,
+    pyqActiveExamTab: 'FMGE',
+    geminiApiKey: '',
+    geminiModel: 'gemini-3.6-flash',
+    quizConfig: {
+      subject: 'General Medicine',
+      examStyle: 'NEET PG',
+      difficulty: 'Moderate / Conceptual',
+      count: 5,
+      sourceMode: 'book', // 'book' | 'notes' | 'subject'
+      selectedBookId: '',
+      trendProfile: 'NEET PG Recent (2024–2026)',
+      includePyqNotes: true,
+      recentTrendNotes: '',
+      notesText: '',
+      strictMode: true,
+      viewMode: 'single' // 'single' | 'list'
+    },
+    activeQuiz: null,
+    quizStats: { totalTaken: 0, totalQuestions: 0, totalCorrect: 0 },
+    subjects,
+    pyqs
+  };
+}
+
+let state = loadState();
+
+function loadState() {
+  const base = createDefaultState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    const merged = {
+      ...base,
+      ...parsed,
+      profile: { ...base.profile, ...(parsed.profile || {}) },
+      quizConfig: { ...base.quizConfig, ...(parsed.quizConfig || {}) },
+      quizStats: { ...base.quizStats, ...(parsed.quizStats || {}) },
+      subjects: { ...base.subjects },
+      pyqs: { ...base.pyqs }
+    };
+    SUBJECTS.forEach(s => {
+      if (parsed.subjects && parsed.subjects[s.id]) {
+        merged.subjects[s.id] = {
+          ...base.subjects[s.id],
+          ...parsed.subjects[s.id],
+          tracks: {
+            videos: { ...base.subjects[s.id].tracks.videos, ...(parsed.subjects[s.id].tracks?.videos || {}) },
+            notes: { ...base.subjects[s.id].tracks.notes, ...(parsed.subjects[s.id].tracks?.notes || {}) },
+            qbank: { ...base.subjects[s.id].tracks.qbank, ...(parsed.subjects[s.id].tracks?.qbank || {}) }
+          },
+          topics: Array.isArray(parsed.subjects[s.id].topics) ? parsed.subjects[s.id].topics : []
+        };
+      }
+      if (parsed.pyqs && parsed.pyqs[s.id]) {
+        merged.pyqs[s.id] = {
+          ...base.pyqs[s.id],
+          ...parsed.pyqs[s.id],
+          entries: parsed.pyqs[s.id].entries || {},
+          customYears: Array.isArray(parsed.pyqs[s.id].customYears) ? parsed.pyqs[s.id].customYears : []
+        };
+      }
+    });
+    return merged;
+  } catch (e) {
+    console.warn('Could not load saved state:', e);
+    return base;
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast('Storage full! Export a JSON backup.');
+  }
+}
+
+// ============================================================================
+// 4. UTILITIES & PROFILE HELPERS
+// ============================================================================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  const txt = document.getElementById('toast-msg');
+  if (!el || !txt) return;
+  txt.textContent = msg;
+  el.classList.remove('opacity-0');
+  el.classList.add('opacity-100');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => {
+    el.classList.remove('opacity-100');
+    el.classList.add('opacity-0');
+  }, 2400);
+}
+
+function isProfileRegistered() {
+  return Boolean((state.profile?.name || '').trim() && (state.profile?.dob || '').trim());
+}
+
+function getProfileInitials(name) {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatDobDisplay(dobStr) {
+  if (!dobStr) return '';
+  const parts = dobStr.split('-');
+  if (parts.length !== 3) return dobStr;
+  const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(dt.getTime())) return dobStr;
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function calculateAge(dobStr) {
+  if (!dobStr) return null;
+  const parts = dobStr.split('-');
+  if (parts.length !== 3) return null;
+  const birth = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age >= 0 ? age : null;
+}
+
+function updateHeaderProfileBtn() {
+  const btn = document.getElementById('btn-header-profile');
+  if (!btn) return;
+  if (isProfileRegistered()) {
+    const initials = escapeHtml(getProfileInitials(state.profile.name));
+    btn.innerHTML = `
+      <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold flex items-center justify-center">${initials}</span>
+      <span class="hidden sm:inline max-w-[90px] truncate">${escapeHtml(state.profile.name)}</span>
+    `;
+  } else {
+    btn.innerHTML = `
+      <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+      </svg>
+      <span>Register</span>
+    `;
+  }
+}
+
+function saveInlineProfile(e) {
+  e.preventDefault();
+  const name = (document.getElementById('inline-prof-name')?.value || '').trim();
+  const dob = (document.getElementById('inline-prof-dob')?.value || '').trim();
+  if (!name) {
+    showToast('Please enter your name');
+    return;
+  }
+  if (!dob) {
+    showToast('Please select your Date of Birth');
+    return;
+  }
+  state.profile = {
+    name,
+    dob,
+    registeredAt: state.profile.registeredAt || new Date().toISOString()
+  };
+  saveState();
+  render();
+  showToast('Profile registered!');
+}
+
+function openProfileModal() {
+  const registered = isProfileRegistered();
+  const age = calculateAge(state.profile.dob);
+
+  openModal(`
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-extrabold">${registered ? 'My Profile' : 'Register Profile'}</h3>
+      <button onclick="closeModal()" class="text-xs font-bold text-slate-500">Close</button>
+    </div>
+
+    ${registered ? `
+      <div class="mt-3 p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+          ${escapeHtml(getProfileInitials(state.profile.name))}
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold truncate">${escapeHtml(state.profile.name)}</div>
+          <div class="text-xs text-slate-600 dark:text-slate-300">
+            DOB: ${escapeHtml(formatDobDisplay(state.profile.dob))}${age !== null ? ` &bull; Age ${age}` : ''}
+          </div>
+        </div>
+      </div>
+    ` : `
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Register your Name and Date of Birth to personalize your MedPrep 19 tracker.</p>
+    `}
+
+    <form onsubmit="saveModalProfile(event)" class="mt-4 space-y-3">
+      <div>
+        <label class="block text-xs font-bold mb-1">Full Name</label>
+        <input id="modal-prof-name" type="text" required value="${escapeHtml(state.profile.name || '')}" placeholder="e.g., Dr. Ananya Verma" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Date of Birth (DOB)</label>
+        <input id="modal-prof-dob" type="date" required max="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(state.profile.dob || '')}" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 min-h-[44px]"/>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">${registered ? 'Update Profile' : 'Register'}</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveModalProfile(e) {
+  e.preventDefault();
+  const name = (document.getElementById('modal-prof-name')?.value || '').trim();
+  const dob = (document.getElementById('modal-prof-dob')?.value || '').trim();
+  if (!name || !dob) {
+    showToast('Please enter both Name and DOB');
+    return;
+  }
+  const wasRegistered = isProfileRegistered();
+  state.profile = {
+    name,
+    dob,
+    registeredAt: state.profile.registeredAt || new Date().toISOString()
+  };
+  saveState();
+  closeModal();
+  render();
+  showToast(wasRegistered ? 'Profile updated!' : 'Profile registered!');
+}
+
+function getSubjectTrackStats(subjectId) {
+  const subj = state.subjects[subjectId];
+  const topics = subj.topics || [];
+  const useTopics = topics.length > 0 && !subj.manualMode;
+
+  if (useTopics) {
+    const total = topics.length;
+    const vDone = topics.filter(t => t.videos).length;
+    const nDone = topics.filter(t => t.notes).length;
+    const qDone = topics.filter(t => t.qbank).length;
+    const vPct = total ? Math.round((vDone / total) * 100) : 0;
+    const nPct = total ? Math.round((nDone / total) * 100) : 0;
+    const qPct = total ? Math.round((qDone / total) * 100) : 0;
+    const overall = Math.round((vPct + nPct + qPct) / 3);
+    return {
+      source: 'topics',
+      videos: { done: vDone, total, pct: vPct },
+      notes: { done: nDone, total, pct: nPct },
+      qbank: { done: qDone, total, pct: qPct },
+      overall
+    };
+  } else {
+    const calc = (t) => {
+      const total = Math.max(0, Number(t.total) || 0);
+      const done = Math.min(total, Math.max(0, Number(t.done) || 0));
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return { done, total, pct };
+    };
+    const videos = calc(subj.tracks.videos);
+    const notes = calc(subj.tracks.notes);
+    const qbank = calc(subj.tracks.qbank);
+    const overall = Math.round((videos.pct + notes.pct + qbank.pct) / 3);
+    return { source: 'manual', videos, notes, qbank, overall };
+  }
+}
+
+function getGlobalJourneyStats() {
+  let sumOverall = 0;
+  let sumV = 0, sumN = 0, sumQ = 0;
+  let completedSubjects = 0;
+  let totalTopics = 0;
+  let sourcesSet = 0;
+
+  SUBJECTS.forEach(s => {
+    const st = getSubjectTrackStats(s.id);
+    sumOverall += st.overall;
+    sumV += st.videos.pct;
+    sumN += st.notes.pct;
+    sumQ += st.qbank.pct;
+    if (st.overall === 100) completedSubjects++;
+    totalTopics += (state.subjects[s.id].topics || []).length;
+    if ((state.subjects[s.id].finalizedSource || '').trim()) sourcesSet++;
+  });
+
+  const n = SUBJECTS.length;
+  return {
+    overallPct: Math.round(sumOverall / n),
+    videosPct: Math.round(sumV / n),
+    notesPct: Math.round(sumN / n),
+    qbankPct: Math.round(sumQ / n),
+    completedSubjects,
+    totalTopics,
+    sourcesSet
+  };
+}
+
+function getSubjectPyqStats(subjectId, examFilter = 'ALL') {
+  const pyqData = state.pyqs[subjectId];
+  const exams = examFilter === 'ALL' ? PYQ_EXAMS : [examFilter];
+  const allYears = [...PYQ_YEARS, ...(pyqData.customYears || [])];
+  let total = 0;
+  let done = 0;
+  let revision = 0;
+
+  exams.forEach(ex => {
+    allYears.forEach(yr => {
+      total++;
+      const key = `${ex}_${yr}`;
+      const entry = pyqData.entries[key];
+      if (entry?.status === 'done') done++;
+      else if (entry?.status === 'revision') revision++;
+    });
+  });
+
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return { total, done, revision, pct };
+}
+
+function getGlobalPyqStats(examFilter = 'ALL') {
+  let total = 0, done = 0, revision = 0;
+  SUBJECTS.forEach(s => {
+    const st = getSubjectPyqStats(s.id, examFilter);
+    total += st.total;
+    done += st.done;
+    revision += st.revision;
+  });
+  return { total, done, revision, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+// ============================================================================
+// 5. THEME & NAVIGATION
+// ============================================================================
+function applyTheme() {
+  const root = document.documentElement;
+  const meta = document.getElementById('meta-theme-color');
+  if (state.theme === 'dark') {
+    root.classList.add('dark');
+    if (meta) meta.setAttribute('content', '#020617');
+  } else {
+    root.classList.remove('dark');
+    if (meta) meta.setAttribute('content', '#ffffff');
+  }
+}
+
+function toggleTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+  saveState();
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function updateBottomNavUI() {
+  const tabs = ['journey', 'pyqs', 'quiz'];
+  tabs.forEach(t => {
+    const btn = document.getElementById(`nav-${t}`);
+    if (!btn) return;
+    if (state.activeTab === t) {
+      btn.className = 'flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 transition';
+    } else {
+      btn.className = 'flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition';
+    }
+  });
+}
+
+// ============================================================================
+// 6. RENDER ROOT
+// ============================================================================
+function render() {
+  applyTheme();
+  updateHeaderProfileBtn();
+  updateBottomNavUI();
+  const main = document.getElementById('app-main');
+  if (!main) return;
+
+  if (state.activeTab === 'journey') {
+    main.innerHTML = state.journeyView === 'subjects' ? renderJourneySubjectsView() : renderJourneyHomeView();
+  } else if (state.activeTab === 'pyqs') {
+    main.innerHTML = renderPyqsView();
+  } else if (state.activeTab === 'quiz') {
+    main.innerHTML = renderQuizView();
+  }
+}
+
+// ============================================================================
+// 7. SECTION 1: JOURNEY (HOME + ALL 19 SUBJECTS VIEW)
+// ============================================================================
+function renderProfileHomeCard() {
+  if (isProfileRegistered()) {
+    const age = calculateAge(state.profile.dob);
+    return `
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+            ${escapeHtml(getProfileInitials(state.profile.name))}
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold truncate">${escapeHtml(state.profile.name)}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              DOB: ${escapeHtml(formatDobDisplay(state.profile.dob))}${age !== null ? ` &bull; ${age} yrs` : ''}
+            </div>
+          </div>
+        </div>
+        <button onclick="openProfileModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+          Edit Profile
+        </button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/80 p-4 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div>
+          <h3 class="text-sm font-extrabold">Register Your Profile</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Enter your name and date of birth to get started</p>
+        </div>
+      </div>
+      <form onsubmit="saveInlineProfile(event)" class="space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Full Name</label>
+            <input id="inline-prof-name" type="text" required placeholder="e.g., Dr. Rahul Sharma" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Date of Birth</label>
+            <input id="inline-prof-dob" type="date" required max="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px] focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition active:scale-[0.99]">
+          Register Profile
+        </button>
+      </form>
+    </div>
+  `;
+}
+
+function renderJourneyHomeView() {
+  const stats = getGlobalJourneyStats();
+  const pyqGlobal = getGlobalPyqStats('ALL');
+  const quizAcc = state.quizStats.totalQuestions > 0
+    ? Math.round((state.quizStats.totalCorrect / state.quizStats.totalQuestions) * 100)
+    : 0;
+
+  const activeSubjects = SUBJECTS.filter(s => {
+    const st = getSubjectTrackStats(s.id);
+    return st.overall > 0 || (state.subjects[s.id].finalizedSource || '').trim() || state.subjects[s.id].topics.length > 0;
+  }).slice(0, 4);
+
+  return `
+    <div class="space-y-4">
+      <!-- Profile Section (Register by Name & DOB) -->
+      ${renderProfileHomeCard()}
+
+      <!-- Prominent "My Journey" Hero Card / Button -->
+      <button onclick="openMyJourneySubjects()" class="w-full text-left group relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-cyan-700 text-white p-5 shadow-lg shadow-indigo-500/20 active:scale-[0.99] transition">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 backdrop-blur-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+              19 Subjects Tracker
+            </span>
+            <h2 class="text-2xl font-extrabold mt-2 tracking-tight">My Journey</h2>
+            <p class="text-xs text-indigo-100 mt-0.5">Tap to manage all 19 subjects, sources &amp; chapters</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-3xl font-black leading-none">${stats.overallPct}%</div>
+            <div class="text-[11px] text-indigo-100 mt-1">Overall Done</div>
+          </div>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div class="mt-4 w-full h-2.5 rounded-full bg-black/25 overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r from-emerald-300 to-cyan-200 transition-all duration-500" style="width: ${stats.overallPct}%"></div>
+        </div>
+
+        <!-- 3 Pillar Breakdown -->
+        <div class="grid grid-cols-3 gap-2 mt-4">
+          <div class="rounded-xl bg-white/10 px-2.5 py-2">
+            <div class="text-[11px] text-indigo-100">Videos</div>
+            <div class="text-base font-bold">${stats.videosPct}%</div>
+          </div>
+          <div class="rounded-xl bg-white/10 px-2.5 py-2">
+            <div class="text-[11px] text-indigo-100">Notes</div>
+            <div class="text-base font-bold">${stats.notesPct}%</div>
+          </div>
+          <div class="rounded-xl bg-white/10 px-2.5 py-2">
+            <div class="text-[11px] text-indigo-100">QBank</div>
+            <div class="text-base font-bold">${stats.qbankPct}%</div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex items-center justify-between text-xs font-semibold text-white/90 pt-3 border-t border-white/15">
+          <span>${stats.sourcesSet}/19 Sources Finalized &bull; ${stats.completedSubjects}/19 Complete</span>
+          <span class="inline-flex items-center gap-1 group-hover:translate-x-0.5 transition">Open All 19 &rarr;</span>
+        </div>
+      </button>
+
+      <!-- Snapshot Metrics -->
+      <div class="grid grid-cols-2 gap-3">
+        <div onclick="switchTab('pyqs')" class="cursor-pointer rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm active:scale-[0.99] transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">PYQs Logged</span>
+            <span class="text-xs font-bold text-amber-600 dark:text-amber-400">${pyqGlobal.revision} revise</span>
+          </div>
+          <div class="text-2xl font-extrabold mt-1">${pyqGlobal.pct}%</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${pyqGlobal.done}/${pyqGlobal.total} year-sets done</div>
+        </div>
+
+        <div onclick="switchTab('quiz')" class="cursor-pointer rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm active:scale-[0.99] transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">AI Quiz Avg</span>
+            <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${state.quizStats.totalTaken} quizzes</span>
+          </div>
+          <div class="text-2xl font-extrabold mt-1">${quizAcc}%</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${state.quizStats.totalCorrect}/${state.quizStats.totalQuestions} MCQs right</div>
+        </div>
+      </div>
+
+      <!-- Active Subjects / Quick Jump -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold">Quick Subject Jump</h3>
+          <button onclick="openMyJourneySubjects()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">View all 19 &rarr;</button>
+        </div>
+
+        ${activeSubjects.length > 0 ? `
+          <div class="space-y-2.5">
+            ${activeSubjects.map(s => {
+              const st = getSubjectTrackStats(s.id);
+              const src = state.subjects[s.id].finalizedSource;
+              return `
+                <button onclick="openSubjectFromHome('${s.id}')" class="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 transition">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold truncate">${escapeHtml(s.name)}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${src ? 'Source: ' + escapeHtml(src) : 'No source finalized yet'}</div>
+                    </div>
+                    <span class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400 shrink-0">${st.overall}%</span>
+                  </div>
+                  <div class="mt-2 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full rounded-full bg-indigo-500" style="width:${st.overall}%"></div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="text-center py-6 px-3">
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Ready to start your prep?</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Tap <strong>My Journey</strong> above to finalize your study sources and track Videos, Notes &amp; QBank across all 19 subjects.</p>
+            <button onclick="openMyJourneySubjects()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm">
+              Open 19 Subjects
+            </button>
+          </div>
+        `}
+      </div>
+
+      <!-- Phase Quick Overview -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <h3 class="text-sm font-bold mb-3">Progress by MBBS Phase</h3>
+        <div class="space-y-2.5">
+          ${['Pre-Clinical', 'Para-Clinical', 'Clinical'].map(phase => {
+            const list = SUBJECTS.filter(s => s.phase === phase);
+            const avg = Math.round(list.reduce((acc, s) => acc + getSubjectTrackStats(s.id).overall, 0) / list.length);
+            return `
+              <div onclick="openPhaseSubjects('${phase}')" class="cursor-pointer">
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span>${phase} <span class="text-slate-400 font-normal">(${list.length} subjects)</span></span>
+                  <span>${avg}%</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500" style="width:${avg}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openMyJourneySubjects() {
+  state.journeyView = 'subjects';
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openPhaseSubjects(phase) {
+  state.journeyView = 'subjects';
+  state.journeyFilter = phase;
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openSubjectFromHome(subjectId) {
+  state.journeyView = 'subjects';
+  state.journeyFilter = 'all';
+  state.expandedSubjectId = subjectId;
+  saveState();
+  render();
+  setTimeout(() => {
+    const el = document.getElementById(`subj-card-${subjectId}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+
+function backToJourneyHome() {
+  state.journeyView = 'home';
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderJourneySubjectsView() {
+  const global = getGlobalJourneyStats();
+  const filtered = SUBJECTS.filter(s => {
+    const matchPhase = state.journeyFilter === 'all' || s.phase === state.journeyFilter;
+    const q = (state.journeySearch || '').trim().toLowerCase();
+    const matchSearch = !q || s.name.toLowerCase().includes(q) || s.short.toLowerCase().includes(q);
+    return matchPhase && matchSearch;
+  });
+
+  return `
+    <div class="space-y-3.5">
+      <!-- Dedicated Header Bar -->
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="backToJourneyHome()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold shadow-sm">
+          &larr; Home
+        </button>
+        <div class="text-right">
+          <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${global.overallPct}% Overall</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">All 19 Subjects</div>
+        </div>
+      </div>
+
+      <!-- Search & Phase Filters -->
+      <div class="space-y-2">
+        <input
+          type="search"
+          value="${escapeHtml(state.journeySearch || '')}"
+          oninput="setJourneySearch(this.value)"
+          placeholder="Search subject (e.g., Medicine, PSM, Anatomy)..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          ${[
+            { key: 'all', label: 'All (19)' },
+            { key: 'Pre-Clinical', label: 'Pre-Clinical (3)' },
+            { key: 'Para-Clinical', label: 'Para-Clinical (5)' },
+            { key: 'Clinical', label: 'Clinical (11)' }
+          ].map(f => {
+            const active = state.journeyFilter === f.key;
+            return `
+              <button onclick="setJourneyFilter('${f.key}')" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+                ${f.label}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Subject Cards -->
+      <div class="space-y-3">
+        ${filtered.map(s => renderSubjectJourneyCard(s)).join('')}
+        ${filtered.length === 0 ? `<div class="text-center py-8 text-sm text-slate-500">No subjects match your filter.</div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderSubjectJourneyCard(s) {
+  const data = state.subjects[s.id];
+  const stats = getSubjectTrackStats(s.id);
+  const isExpanded = state.expandedSubjectId === s.id;
+  const topics = data.topics || [];
+  const usingTopics = topics.length > 0 && !data.manualMode;
+
+  const badgeColor =
+    s.phase === 'Pre-Clinical' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' :
+    s.phase === 'Para-Clinical' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' :
+    'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300';
+
+  return `
+    <div id="subj-card-${s.id}" class="rounded-2xl bg-white dark:bg-slate-900 border ${isExpanded ? 'border-indigo-400 dark:border-indigo-600 ring-1 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden transition">
+      <!-- Card Header -->
+      <div class="p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base font-bold leading-snug">${escapeHtml(s.name)}</h3>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${badgeColor}">${s.phase}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-extrabold ${stats.overall === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}">${stats.overall}%</span>
+            <button onclick="toggleExpandSubject('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+              ${isExpanded ? 'Close' : 'Topics (' + topics.length + ')'}
+            </button>
+          </div>
+        </div>
+
+        <!-- Overall Subject Bar -->
+        <div class="mt-2.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full ${stats.overall === 100 ? 'bg-emerald-500' : 'bg-indigo-500'} transition-all duration-300" style="width:${stats.overall}%"></div>
+        </div>
+
+        <!-- Editable Finalized Source -->
+        <div class="mt-3">
+          <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Finalized Source</label>
+          <input
+            type="text"
+            value="${escapeHtml(data.finalizedSource)}"
+            onchange="updateFinalizedSource('${s.id}', this.value)"
+            onblur="updateFinalizedSource('${s.id}', this.value)"
+            placeholder="e.g., Marrow Ed 8 / PrepLadder / DAMS / BTR..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        <!-- 3 Independent Progress Tracks: Videos, Notes, QBank -->
+        <div class="mt-3 grid grid-cols-3 gap-2">
+          ${renderTrackBox(s.id, 'videos', 'Videos', stats.videos, usingTopics, 'indigo')}
+          ${renderTrackBox(s.id, 'notes', 'Notes', stats.notes, usingTopics, 'cyan')}
+          ${renderTrackBox(s.id, 'qbank', 'QBank', stats.qbank, usingTopics, 'emerald')}
+        </div>
+
+        ${topics.length > 0 ? `
+          <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Mode: <strong>${usingTopics ? 'Auto-synced from Topics' : 'Manual Counts'}</strong></span>
+            <button onclick="toggleManualMode('${s.id}')" class="text-indigo-600 dark:text-indigo-400 font-semibold underline">
+              Switch to ${usingTopics ? 'Manual Counts' : 'Topic Sync'}
+            </button>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Expandable Topics / Chapters Checklist -->
+      ${isExpanded ? renderSubjectTopicsSection(s, data) : ''}
+    </div>
+  `;
+}
+
+function renderTrackBox(subjectId, trackKey, label, stat, lockedToTopics, color) {
+  const colorClasses = {
+    indigo: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500',
+    cyan: 'text-cyan-600 dark:text-cyan-400 bg-cyan-500',
+    emerald: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500'
+  }[color];
+  const [textCls, , barCls] = colorClasses.split(' ');
+
+  return `
+    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 p-2.5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold">${label}</span>
+          <span class="text-[11px] font-extrabold ${textCls}">${stat.pct}%</span>
+        </div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">${stat.done}/${stat.total}</div>
+        <div class="mt-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+          <div class="h-full rounded-full ${barCls}" style="width:${stat.pct}%"></div>
+        </div>
+      </div>
+
+      ${!lockedToTopics ? `
+        <div class="mt-2 flex items-center justify-between gap-1">
+          <button onclick="adjustManualTrack('${subjectId}', '${trackKey}', -1)" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold flex items-center justify-center active:scale-95">-</button>
+          <button onclick="openEditTrackModal('${subjectId}', '${trackKey}', '${label}')" class="px-1.5 py-1 rounded-md text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button>
+          <button onclick="adjustManualTrack('${subjectId}', '${trackKey}', 1)" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold flex items-center justify-center active:scale-95">+</button>
+        </div>
+      ` : `
+        <div class="mt-2 text-[10px] text-slate-400 dark:text-slate-500 font-medium text-center">Via topics</div>
+      `}
+    </div>
+  `;
+}
+
+function renderSubjectTopicsSection(s, data) {
+  const topics = data.topics || [];
+  return `
+    <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Chapters &amp; Topics (${topics.length})</h4>
+        <button onclick="loadStarterTopics('${s.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+          + Load High-Yield Chapters
+        </button>
+      </div>
+
+      <!-- Add Topic Form -->
+      <form onsubmit="addTopic(event, '${s.id}')" class="flex gap-2">
+        <input
+          id="new-topic-input-${s.id}"
+          type="text"
+          placeholder="Add chapter or topic..."
+          class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shrink-0 active:scale-95">Add</button>
+      </form>
+
+      ${topics.length === 0 ? `
+        <p class="text-xs text-slate-500 dark:text-slate-400 text-center py-3">
+          No chapters added yet. Add your own above or tap <strong>+ Load High-Yield Chapters</strong>.
+        </p>
+      ` : `
+        <div class="space-y-2">
+          ${topics.map((t, idx) => `
+            <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold flex-1 break-words">${idx + 1}. ${escapeHtml(t.name)}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="editTopicName('${s.id}', '${t.id}')" title="Rename" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>
+                  </button>
+                  <button onclick="deleteTopic('${s.id}', '${t.id}')" title="Delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Independent Video / Notes / QBank toggles -->
+              <div class="mt-2.5 grid grid-cols-3 gap-2">
+                ${renderTopicToggleBtn(s.id, t.id, 'videos', 'Videos', t.videos)}
+                ${renderTopicToggleBtn(s.id, t.id, 'notes', 'Notes', t.notes)}
+                ${renderTopicToggleBtn(s.id, t.id, 'qbank', 'QBank', t.qbank)}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderTopicToggleBtn(subjectId, topicId, field, label, checked) {
+  return `
+    <button onclick="toggleTopicField('${subjectId}', '${topicId}', '${field}')" class="py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition ${checked ? 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-300' : 'bg-slate-50 border-slate-200 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'}">
+      <span class="w-3.5 h-3.5 rounded flex items-center justify-center ${checked ? 'bg-emerald-500 text-white' : 'border border-slate-400 dark:border-slate-500'}">
+        ${checked ? '<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+      </span>
+      <span>${label}</span>
+    </button>
+  `;
+}
+
+// Journey Actions
+function setJourneySearch(val) {
+  state.journeySearch = val;
+  saveState();
+  render();
+  const inp = document.querySelector('input[type="search"]');
+  if (inp) {
+    inp.focus();
+    const len = inp.value.length;
+    inp.setSelectionRange(len, len);
+  }
+}
+
+function setJourneyFilter(filter) {
+  state.journeyFilter = filter;
+  saveState();
+  render();
+}
+
+function toggleExpandSubject(id) {
+  state.expandedSubjectId = state.expandedSubjectId === id ? null : id;
+  saveState();
+  render();
+}
+
+function updateFinalizedSource(subjectId, val) {
+  state.subjects[subjectId].finalizedSource = val;
+  saveState();
+}
+
+function toggleManualMode(subjectId) {
+  state.subjects[subjectId].manualMode = !state.subjects[subjectId].manualMode;
+  saveState();
+  render();
+}
+
+function adjustManualTrack(subjectId, trackKey, delta) {
+  const tr = state.subjects[subjectId].tracks[trackKey];
+  const step = trackKey === 'qbank' && tr.total >= 50 ? 10 : 1;
+  tr.done = Math.max(0, Math.min(tr.total, (Number(tr.done) || 0) + delta * step));
+  saveState();
+  render();
+}
+
+function openEditTrackModal(subjectId, trackKey, label) {
+  const subj = SUBJECTS.find(s => s.id === subjectId);
+  const tr = state.subjects[subjectId].tracks[trackKey];
+  openModal(`
+    <h3 class="text-base font-bold">${escapeHtml(subj.name)} — ${label}</h3>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Update completed and total count</p>
+    <form onsubmit="saveTrackModal(event, '${subjectId}', '${trackKey}')" class="mt-4 space-y-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Completed</label>
+        <input id="modal-track-done" type="number" min="0" value="${tr.done}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Total Target</label>
+        <input id="modal-track-total" type="number" min="1" value="${tr.total}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveTrackModal(e, subjectId, trackKey) {
+  e.preventDefault();
+  const done = Math.max(0, parseInt(document.getElementById('modal-track-done').value || '0', 10));
+  const total = Math.max(1, parseInt(document.getElementById('modal-track-total').value || '1', 10));
+  state.subjects[subjectId].tracks[trackKey] = { done: Math.min(done, total), total };
+  saveState();
+  closeModal();
+  render();
+}
+
+function addTopic(e, subjectId) {
+  e.preventDefault();
+  const input = document.getElementById(`new-topic-input-${subjectId}`);
+  const name = (input?.value || '').trim();
+  if (!name) return;
+  state.subjects[subjectId].topics.push({
+    id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    name,
+    videos: false,
+    notes: false,
+    qbank: false
+  });
+  saveState();
+  render();
+}
+
+function loadStarterTopics(subjectId) {
+  const subjMeta = SUBJECTS.find(s => s.id === subjectId);
+  if (!subjMeta) return;
+  const existingNames = new Set(state.subjects[subjectId].topics.map(t => t.name.toLowerCase()));
+  let added = 0;
+  subjMeta.starterTopics.forEach(name => {
+    if (!existingNames.has(name.toLowerCase())) {
+      state.subjects[subjectId].topics.push({
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        videos: false,
+        notes: false,
+        qbank: false
+      });
+      added++;
+    }
+  });
+  state.subjects[subjectId].manualMode = false;
+  saveState();
+  render();
+  showToast(added ? `Added ${added} chapters` : 'All starter chapters already loaded');
+}
+
+function toggleTopicField(subjectId, topicId, field) {
+  const t = state.subjects[subjectId].topics.find(x => x.id === topicId);
+  if (!t) return;
+  t[field] = !t[field];
+  saveState();
+  render();
+}
+
+function editTopicName(subjectId, topicId) {
+  const t = state.subjects[subjectId].topics.find(x => x.id === topicId);
+  if (!t) return;
+  openModal(`
+    <h3 class="text-base font-bold">Rename Chapter / Topic</h3>
+    <form onsubmit="saveTopicRename(event, '${subjectId}', '${topicId}')" class="mt-3 space-y-3">
+      <input id="modal-topic-rename" type="text" value="${escapeHtml(t.name)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveTopicRename(e, subjectId, topicId) {
+  e.preventDefault();
+  const val = (document.getElementById('modal-topic-rename').value || '').trim();
+  if (!val) return;
+  const t = state.subjects[subjectId].topics.find(x => x.id === topicId);
+  if (t) t.name = val;
+  saveState();
+  closeModal();
+  render();
+}
+
+function deleteTopic(subjectId, topicId) {
+  state.subjects[subjectId].topics = state.subjects[subjectId].topics.filter(x => x.id !== topicId);
+  saveState();
+  render();
+}
+
+// ============================================================================
+// 8. SECTION 2: PYQs (SUBJECT-WISE)
+// ============================================================================
+function renderPyqsView() {
+  const global = getGlobalPyqStats(state.pyqExamFilter);
+  const q = (state.pyqSearch || '').trim().toLowerCase();
+  const filtered = SUBJECTS.filter(s => !q || s.name.toLowerCase().includes(q) || s.short.toLowerCase().includes(q));
+
+  return `
+    <div class="space-y-4">
+      <!-- PYQ Summary Banner -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold">Subject-Wise PYQs</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Filter by exam, log 2019–2026 &amp; track high-yield mistakes</p>
+          </div>
+          <div class="text-right">
+            <div class="text-xl font-black text-indigo-600 dark:text-indigo-400">${global.pct}%</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${global.done}/${global.total} Done</div>
+          </div>
+        </div>
+
+        <div class="mt-3 h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all" style="width:${global.pct}%"></div>
+        </div>
+
+        <!-- Exam Tag Filters -->
+        <div class="mt-3 flex gap-1.5 overflow-x-auto no-scrollbar">
+          ${[
+            { key: 'ALL', label: 'All Exams' },
+            { key: 'FMGE', label: 'FMGE' },
+            { key: 'NEET PG', label: 'NEET PG' },
+            { key: 'INI-CET', label: 'INI-CET' }
+          ].map(f => {
+            const active = state.pyqExamFilter === f.key;
+            return `
+              <button onclick="setPyqExamFilter('${f.key}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">
+                ${f.label}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Search -->
+      <input
+        id="pyq-search-input"
+        type="search"
+        value="${escapeHtml(state.pyqSearch || '')}"
+        oninput="setPyqSearch(this.value)"
+        placeholder="Filter subjects for PYQs..."
+        class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+
+      <!-- 19 Subjects PYQ Cards -->
+      <div class="space-y-3">
+        ${filtered.map(s => renderPyqSubjectCard(s)).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderPyqSubjectCard(s) {
+  const stats = getSubjectPyqStats(s.id, state.pyqExamFilter);
+  const pyqData = state.pyqs[s.id];
+  const isExpanded = state.pyqExpandedSubjectId === s.id;
+  const activeExam = state.pyqExamFilter === 'ALL' ? state.pyqActiveExamTab : state.pyqExamFilter;
+  const allYears = [...PYQ_YEARS, ...(pyqData.customYears || [])];
+
+  return `
+    <div class="rounded-2xl bg-white dark:bg-slate-900 border ${isExpanded ? 'border-indigo-400 dark:border-indigo-600' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden">
+      <div onclick="togglePyqExpand('${s.id}')" class="cursor-pointer p-4">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-base font-bold truncate">${escapeHtml(s.name)}</h3>
+            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>${stats.done}/${stats.total} Done</span>
+              ${stats.revision > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-semibold">${stats.revision} Need Revision</span>` : ''}
+              ${(pyqData.note || '').trim() ? `<span class="text-indigo-600 dark:text-indigo-400 font-semibold">&bull; Has Notes</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">${stats.pct}%</span>
+            <svg class="w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-2.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full ${stats.pct === 100 ? 'bg-emerald-500' : 'bg-indigo-500'}" style="width:${stats.pct}%"></div>
+        </div>
+      </div>
+
+      ${isExpanded ? `
+        <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 space-y-4">
+          <!-- Exam Tabs inside Subject -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex gap-1.5">
+              ${PYQ_EXAMS.map(ex => {
+                const selected = activeExam === ex;
+                const exSt = getSubjectPyqStats(s.id, ex);
+                return `
+                  <button onclick="setPyqActiveExamTab('${ex}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${selected ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+                    ${ex} (${exSt.done}/${exSt.total})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <button onclick="addCustomPyqYear('${s.id}')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">+ Add Year</button>
+          </div>
+
+          <!-- Year-Wise Tracker Grid -->
+          <div class="space-y-2">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Tap status to cycle: Pending &rarr; Done &rarr; Need Revision</div>
+            ${allYears.map(yr => {
+              const key = `${activeExam}_${yr}`;
+              const entry = pyqData.entries[key] || { status: 'pending', note: '' };
+              const statusBadge =
+                entry.status === 'done'
+                  ? 'bg-emerald-500 text-white border-emerald-500'
+                  : entry.status === 'revision'
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+              const statusLabel =
+                entry.status === 'done' ? 'Done' : entry.status === 'revision' ? 'Need Revision' : 'Pending';
+
+              return `
+                <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-bold">${activeExam} ${escapeHtml(yr)}</span>
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="cyclePyqStatus('${s.id}', '${activeExam}', '${escapeHtml(yr)}')" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${statusBadge}">
+                        ${statusLabel}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value="${escapeHtml(entry.note || '')}"
+                    onchange="updatePyqYearNote('${s.id}', '${activeExam}', '${escapeHtml(yr)}', this.value)"
+                    placeholder="Optional ${activeExam} ${escapeHtml(yr)} wrong Q / pearl..."
+                    class="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Subject High-Yield / Wrong Question Note Box -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              High-Yield / Wrong Question Notes (${escapeHtml(s.name)})
+            </label>
+            <textarea
+              rows="3"
+              onchange="updatePyqSubjectNote('${s.id}', this.value)"
+              onblur="updatePyqSubjectNote('${s.id}', this.value)"
+              placeholder="Write repeated PYQ traps, triads, confused drug names, or wrong question takeaways..."
+              class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >${escapeHtml(pyqData.note || '')}</textarea>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function setPyqExamFilter(exam) {
+  state.pyqExamFilter = exam;
+  if (exam !== 'ALL') state.pyqActiveExamTab = exam;
+  saveState();
+  render();
+}
+
+function setPyqSearch(val) {
+  state.pyqSearch = val;
+  saveState();
+  render();
+  const inp = document.getElementById('pyq-search-input');
+  if (inp) {
+    inp.focus();
+    const len = inp.value.length;
+    inp.setSelectionRange(len, len);
+  }
+}
+
+function togglePyqExpand(subjectId) {
+  state.pyqExpandedSubjectId = state.pyqExpandedSubjectId === subjectId ? null : subjectId;
+  saveState();
+  render();
+}
+
+function setPyqActiveExamTab(exam) {
+  state.pyqActiveExamTab = exam;
+  if (state.pyqExamFilter !== 'ALL') state.pyqExamFilter = exam;
+  saveState();
+  render();
+}
+
+function cyclePyqStatus(subjectId, exam, year) {
+  const key = `${exam}_${year}`;
+  const entries = state.pyqs[subjectId].entries;
+  const curr = entries[key] || { status: 'pending', note: '' };
+  const next = curr.status === 'pending' ? 'done' : curr.status === 'done' ? 'revision' : 'pending';
+  entries[key] = { ...curr, status: next };
+  saveState();
+  render();
+}
+
+function updatePyqYearNote(subjectId, exam, year, note) {
+  const key = `${exam}_${year}`;
+  const entries = state.pyqs[subjectId].entries;
+  const curr = entries[key] || { status: 'pending', note: '' };
+  entries[key] = { ...curr, note };
+  saveState();
+}
+
+function updatePyqSubjectNote(subjectId, val) {
+  state.pyqs[subjectId].note = val;
+  saveState();
+}
+
+function addCustomPyqYear(subjectId) {
+  openModal(`
+    <h3 class="text-base font-bold">Add PYQ Session / Year</h3>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">e.g., 2024 Jan, 2024 July, 2018</p>
+    <form onsubmit="saveCustomPyqYear(event, '${subjectId}')" class="mt-3 space-y-3">
+      <input id="custom-pyq-yr" type="text" placeholder="e.g. 2025 Jan" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Add</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveCustomPyqYear(e, subjectId) {
+  e.preventDefault();
+  const yr = (document.getElementById('custom-pyq-yr').value || '').trim();
+  if (!yr) return;
+  const custom = state.pyqs[subjectId].customYears;
+  if (!custom.includes(yr) && !PYQ_YEARS.map(String).includes(yr)) {
+    custom.push(yr);
+  }
+  saveState();
+  closeModal();
+  render();
+}
+
+// ============================================================================
+// 9. SECTION 3: QUESTION MAKER (GOLD STANDARD BOOK VAULT + RECENT TRENDS + GEMINI)
+// ============================================================================
+let quizLoading = false;
+let quizError = '';
+
+function openUploadBookModal() {
+  openModal(`
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-extrabold">Upload Gold Standard Book</h3>
+      <button onclick="closeModal()" class="text-xs font-bold text-slate-500">Close</button>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+      Upload a PDF (up to 50 MB / 1,000 pages) or TXT/MD file. Saved permanently on your device so Question Maker uses <strong>only this book</strong>.
+    </p>
+    <form onsubmit="submitBookUpload(event)" class="mt-4 space-y-3">
+      <div>
+        <label class="block text-xs font-bold mb-1">Book / Chapter Name</label>
+        <input id="book-title-input" type="text" required placeholder="e.g., Robbins Pathology - Cardiology / KDT Antimicrobials" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Subject</label>
+        <select id="book-subject-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          ${SUBJECTS.map(s => `<option value="${escapeHtml(s.name)}" ${state.quizConfig.subject === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+          <option value="Mixed / Multi-Subject">Mixed / Multi-Subject</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Select PDF or Text File</label>
+        <input id="book-file-input" type="file" required accept=".pdf,.txt,.md,application/pdf,text/plain" class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white bg-slate-100 dark:bg-slate-800 rounded-xl p-1.5"/>
+      </div>
+      <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+        Tip: For huge 1,000+ page textbooks (like complete Harrison or Robbins), upload chapter-wise or system-wise PDFs under 50 MB for fastest, zero-error accuracy.
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save Book</button>
+      </div>
+    </form>
+  `);
+}
+
+async function submitBookUpload(e) {
+  e.preventDefault();
+  const title = (document.getElementById('book-title-input')?.value || '').trim();
+  const subject = document.getElementById('book-subject-select')?.value || 'General Medicine';
+  const file = document.getElementById('book-file-input')?.files?.[0];
+  if (!file) {
+    showToast('Please choose a PDF or TXT file');
+    return;
+  }
+
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const maxBytes = isPdf ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    showToast(isPdf ? 'PDF must be 50 MB or smaller (split by chapter)' : 'Text file must be under 15 MB');
+    return;
+  }
+
+  const record = {
+    id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    title: title || file.name.replace(/\.[^.]+$/, ''),
+    subject,
+    fileName: file.name,
+    mimeType: isPdf ? 'application/pdf' : 'text/plain',
+    sizeBytes: file.size,
+    uploadedAt: new Date().toISOString(),
+    blob: file
+  };
+
+  try {
+    await saveBookRecord(record);
+    await loadBooksVault();
+    state.quizConfig.sourceMode = 'book';
+    state.quizConfig.selectedBookId = record.id;
+    state.quizConfig.subject = subject === 'Mixed / Multi-Subject' ? 'Mixed (All 19 Subjects)' : subject;
+    saveState();
+    closeModal();
+    render();
+    showToast('Gold Standard Book saved!');
+  } catch (err) {
+    showToast('Could not save book: ' + (err?.message || 'Storage error'));
+  }
+}
+
+async function removeBookFromVault(id) {
+  if (!confirm('Remove this Gold Standard Book from your device?')) return;
+  await deleteBookRecord(id);
+  await loadBooksVault();
+  if (state.quizConfig.selectedBookId === id) {
+    state.quizConfig.selectedBookId = booksVault[0]?.id || '';
+  }
+  saveState();
+  render();
+  showToast('Book removed');
+}
+
+function renderQuizView() {
+  if (state.activeQuiz) {
+    return renderActiveQuizRunner();
+  }
+
+  const cfg = state.quizConfig;
+  const hasKey = Boolean((state.geminiApiKey || '').trim());
+  const sourceMode = cfg.sourceMode || 'book';
+
+  return `
+    <div class="space-y-4">
+      <!-- Header Card -->
+      <div class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-4 shadow-md">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold">AI Question Maker</h2>
+            <p class="text-xs text-indigo-100 mt-0.5">Strict Gold-Standard Book MCQs shaped by recent FMGE / NEET PG trends</p>
+          </div>
+          <button onclick="openSettingsModal()" class="px-2.5 py-1.5 rounded-xl bg-white/15 text-xs font-semibold shrink-0">
+            ${hasKey ? 'API Key Set' : 'Set API Key'}
+          </button>
+        </div>
+      </div>
+
+      ${!hasKey ? `
+        <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3.5 text-xs space-y-2">
+          <div class="font-bold text-amber-800 dark:text-amber-300">Gemini API Key Required for AI Generation</div>
+          <p class="text-amber-700 dark:text-amber-400">Your key is stored locally in your browser's <code>localStorage</code> and sent only to Google's Gemini API.</p>
+          <div class="flex gap-2">
+            <input id="quick-api-key" type="password" placeholder="Paste Gemini API key (AIza...)" class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700"/>
+            <button onclick="saveQuickApiKey()" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold shrink-0">Save Key</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- STEP 1: Knowledge Source (Gold Standard Book Vault / Notes / Subject) -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold">1. Source Material</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Choose whether AI reads strictly from your uploaded Gold Standard Book</p>
+          </div>
+          <button onclick="openUploadBookModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shrink-0 active:scale-95">
+            + Upload Book
+          </button>
+        </div>
+
+        <!-- Source Mode Selector -->
+        <div class="grid grid-cols-3 gap-1.5">
+          ${[
+            { id: 'book', label: 'Gold Book Only' },
+            { id: 'notes', label: 'Pasted Notes' },
+            { id: 'subject', label: 'Subject AI' }
+          ].map(m => `
+            <button type="button" onclick="updateQuizCfg('sourceMode', '${m.id}'); render();" class="py-2 px-2 rounded-xl text-xs font-bold border transition ${sourceMode === m.id ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+              ${m.label}
+            </button>
+          `).join('')}
+        </div>
+
+        ${sourceMode === 'book' ? `
+          <div class="space-y-2.5 pt-1">
+            ${booksVault.length === 0 ? `
+              <div class="rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/20 p-4 text-center space-y-2">
+                <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">No Gold Standard Books uploaded yet</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Upload a textbook chapter/unit PDF (up to 50 MB) or TXT file once. The AI will generate questions <strong>strictly from that book only</strong>.</p>
+                <button onclick="openUploadBookModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+                  Upload Gold Standard Book (PDF/TXT)
+                </button>
+              </div>
+            ` : `
+              <div class="space-y-2">
+                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Select Uploaded Book (Strict Book-Only Mode):</div>
+                ${booksVault.map(bk => {
+                  const selected = cfg.selectedBookId === bk.id;
+                  return `
+                    <div onclick="updateQuizCfg('selectedBookId', '${bk.id}'); render();" class="cursor-pointer rounded-xl p-3 border flex items-center justify-between gap-2 transition ${selected ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 ring-1 ring-indigo-500/30' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'}">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-indigo-600' : 'border-slate-400'}">
+                          ${selected ? '<span class="w-2 h-2 rounded-full bg-indigo-600"></span>' : ''}
+                        </span>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold truncate">${escapeHtml(bk.title)}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(bk.subject)} &bull; ${formatFileSize(bk.sizeBytes)} &bull; ${bk.mimeType === 'application/pdf' ? 'PDF' : 'TXT'}</div>
+                        </div>
+                      </div>
+                      <button type="button" onclick="event.stopPropagation(); removeBookFromVault('${bk.id}')" title="Delete Book" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                Strict Book Mode Active: Questions, answers &amp; explanations will come <strong>exclusively</strong> from the selected Gold Standard Book (zero outside hallucinations).
+              </div>
+            `}
+          </div>
+        ` : sourceMode === 'notes' ? `
+          <div class="space-y-2.5 pt-1">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Paste Your Notes / High-Yield Points</label>
+                ${cfg.notesText ? `<button onclick="updateQuizCfg('notesText', ''); render();" class="text-[11px] font-semibold text-rose-500">Clear</button>` : ''}
+              </div>
+              <textarea
+                rows="5"
+                oninput="updateQuizCfg('notesText', this.value)"
+                placeholder="Paste textbook notes, class pearls, or topic bullets here..."
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >${escapeHtml(cfg.notesText || '')}</textarea>
+            </div>
+            <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                ${cfg.strictMode ? 'checked' : ''}
+                onchange="updateQuizCfg('strictMode', this.checked)"
+                class="mt-0.5 w-5 h-5 rounded accent-indigo-600 shrink-0"
+              />
+              <div>
+                <div class="text-xs font-bold">Strict Source Mode (Zero Hallucinations)</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Generate MCQs strictly &amp; exclusively from the pasted notes above.</div>
+              </div>
+            </label>
+          </div>
+        ` : `
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+            Generates questions directly from the selected subject using the recent exam trend settings below.
+          </p>
+        `}
+      </div>
+
+      <!-- STEP 2: Recent Exam Question Trend Basis & Parameters -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <h3 class="text-sm font-extrabold">2. Recent Exam Question Trend &amp; Quiz Settings</h3>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Subject</label>
+            <select onchange="updateQuizCfg('subject', this.value); render();" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              ${SUBJECTS.map(s => `<option value="${escapeHtml(s.name)}" ${cfg.subject === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+              <option value="Mixed (All 19 Subjects)" ${cfg.subject === 'Mixed (All 19 Subjects)' ? 'selected' : ''}>Mixed (All 19 Subjects)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Exam Style</label>
+            <select onchange="updateQuizCfg('examStyle', this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <option value="FMGE" ${cfg.examStyle === 'FMGE' ? 'selected' : ''}>FMGE</option>
+              <option value="NEET PG" ${cfg.examStyle === 'NEET PG' ? 'selected' : ''}>NEET PG</option>
+              <option value="Clinical Vignette" ${cfg.examStyle === 'Clinical Vignette' ? 'selected' : ''}>Clinical Vignette</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Difficulty</label>
+            <select onchange="updateQuizCfg('difficulty', this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <option value="Easy / Recall" ${cfg.difficulty === 'Easy / Recall' ? 'selected' : ''}>Easy / Direct Recall</option>
+              <option value="Moderate / Conceptual" ${cfg.difficulty === 'Moderate / Conceptual' ? 'selected' : ''}>Moderate / Conceptual</option>
+              <option value="Hard / High-Yield Clinical" ${cfg.difficulty === 'Hard / High-Yield Clinical' ? 'selected' : ''}>Hard / High-Yield Clinical</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Number of Questions</label>
+            <div class="grid grid-cols-3 gap-2">
+              ${[5, 10, 15].map(n => `
+                <button type="button" onclick="updateQuizCfg('count', ${n}); render();" class="py-2.5 rounded-xl text-sm font-bold border transition ${Number(cfg.count) === n ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}">
+                  ${n}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Question Trend Profile -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Recent Question Pattern Basis (2024–2026)</label>
+          <select onchange="updateQuizCfg('trendProfile', this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            ${Object.keys(EXAM_TREND_PROFILES).map(k => `<option value="${escapeHtml(k)}" ${cfg.trendProfile === k ? 'selected' : ''}>${escapeHtml(k)}</option>`).join('')}
+          </select>
+        </div>
+
+        <!-- Pull PYQ Notes from PYQs Tab -->
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            ${cfg.includePyqNotes ? 'checked' : ''}
+            onchange="updateQuizCfg('includePyqNotes', this.checked)"
+            class="mt-0.5 w-5 h-5 rounded accent-indigo-600 shrink-0"
+          />
+          <div>
+            <div class="text-xs font-bold">Use My PYQ Tab Notes for Pattern Focus</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Guides question framing using the high-yield traps &amp; recent PYQ notes you saved in the PYQs tab.</div>
+          </div>
+        </label>
+
+        <!-- Custom Recent Recall / Pattern Notes -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Custom Recent Recall / Question Pattern Guidance (Optional)</label>
+          <textarea
+            rows="2"
+            oninput="updateQuizCfg('recentTrendNotes', this.value)"
+            placeholder="e.g., Recently they ask next best step in management, staging cutoffs, ECG/lab interpretation, and contraindications..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >${escapeHtml(cfg.recentTrendNotes || '')}</textarea>
+        </div>
+
+        ${quizError ? `
+          <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+            ${escapeHtml(quizError)}
+          </div>
+        ` : ''}
+
+        <!-- Generate Button -->
+        <button
+          onclick="generateAiQuiz()"
+          ${quizLoading ? 'disabled' : ''}
+          class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-extrabold shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2 transition active:scale-[0.99]"
+        >
+          ${quizLoading ? `
+            <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span>Reading source &amp; generating ${cfg.count} MCQs...</span>
+          ` : `
+            <span>Generate ${cfg.count} Questions with Gemini</span>
+          `}
+        </button>
+
+        <button onclick="launchSampleDemoQuiz()" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">
+          Try 3-Question Clinical Demo (No API Key Needed)
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function updateQuizCfg(key, val) {
+  state.quizConfig[key] = val;
+  saveState();
+}
+
+function saveQuickApiKey() {
+  const inp = document.getElementById('quick-api-key');
+  const val = (inp?.value || '').trim();
+  if (!val) {
+    showToast('Please paste a valid API key');
+    return;
+  }
+  state.geminiApiKey = val;
+  saveState();
+  showToast('Gemini API Key saved');
+  render();
+}
+
+function getRelevantPyqNotesForQuiz(subjectName) {
+  const subj = SUBJECTS.find(s => s.name === subjectName);
+  if (!subj) return '';
+  const pyqData = state.pyqs[subj.id];
+  if (!pyqData) return '';
+  const parts = [];
+  if ((pyqData.note || '').trim()) {
+    parts.push(`Subject PYQ Notes: ${pyqData.note.trim()}`);
+  }
+  Object.entries(pyqData.entries || {}).forEach(([k, v]) => {
+    if ((v?.note || '').trim()) {
+      parts.push(`${k.replace('_', ' ')}: ${v.note.trim()}`);
+    }
+  });
+  return parts.join('\n');
+}
+
+async function generateAiQuiz() {
+  quizError = '';
+  const apiKey = (state.geminiApiKey || '').trim();
+  const cfg = state.quizConfig;
+  const sourceMode = cfg.sourceMode || 'book';
+
+  if (!apiKey) {
+    quizError = 'Please add your Gemini API key first (tap "Set API Key" above or in Settings).';
+    render();
+    return;
+  }
+
+  let selectedBook = null;
+  if (sourceMode === 'book') {
+    if (!cfg.selectedBookId) {
+      quizError = 'Please upload and select a Gold Standard Book first, or switch Source Material to Pasted Notes / Subject AI.';
+      render();
+      return;
+    }
+    selectedBook = await getBookRecordById(cfg.selectedBookId);
+    if (!selectedBook) {
+      quizError = 'Selected Gold Standard Book was not found. Please re-upload it.';
+      render();
+      return;
+    }
+  } else if (sourceMode === 'notes' && cfg.strictMode && !(cfg.notesText || '').trim()) {
+    quizError = 'Strict Source Mode is enabled, but the Notes box is empty. Please paste your notes or turn off Strict Source Mode.';
+    render();
+    return;
+  }
+
+  quizLoading = true;
+  render();
+
+  const count = Number(cfg.count) || 5;
+  const notes = (cfg.notesText || '').trim();
+  const model = state.geminiModel || 'gemini-3.6-flash';
+  const trendGuidance = EXAM_TREND_PROFILES[cfg.trendProfile] || EXAM_TREND_PROFILES['NEET PG Recent (2024–2026)'];
+  const pyqTabNotes = cfg.includePyqNotes ? getRelevantPyqNotesForQuiz(cfg.subject) : '';
+  const customTrend = (cfg.recentTrendNotes || '').trim();
+
+  const parts = [];
+
+  if (sourceMode === 'book' && selectedBook) {
+    if (selectedBook.mimeType === 'application/pdf') {
+      const base64Pdf = await blobToBase64(selectedBook.blob);
+      parts.push({
+        inlineData: {
+          mimeType: 'application/pdf',
+          data: base64Pdf
+        }
+      });
+    } else {
+      const txtContent = await selectedBook.blob.text();
+      parts.push({
+        text: `GOLD STANDARD BOOK TEXT ("${selectedBook.title}"):\n"""\n${txtContent}\n"""`
+      });
+    }
+  }
+
+  let strictInstruction = '';
+  if (sourceMode === 'book') {
+    strictInstruction = `STRICT GOLD STANDARD BOOK MODE (ZERO HALLUCINATIONS):
+- You MUST use ONLY the attached Gold Standard Book ("${selectedBook.title}") as your sole factual source.
+- Every single question, clinical detail, numerical value, drug name, mechanism, correct answer, and explanation MUST come strictly and exclusively from the attached book.
+- Do NOT introduce any outside facts, guidelines, or assumptions not present in the attached book.
+- In "bookReference", cite the exact Chapter / Heading / Page number from the attached book where the fact appears.`;
+  } else if (sourceMode === 'notes' && cfg.strictMode) {
+    strictInstruction = `STRICT SOURCE MODE IS ON: You MUST create every question, all 4 options, the correct answer, and the explanation STRICTLY and EXCLUSIVELY from the USER NOTES provided below. Do NOT introduce any outside clinical facts, values, drugs, or assumptions not explicitly present in the USER NOTES.`;
+  } else {
+    strictInstruction = `Align questions with current Indian medical PG exam patterns (${cfg.examStyle} / NBEMS).${sourceMode === 'notes' && notes ? ' Prioritize concepts from the USER NOTES provided below.' : ''}`;
+  }
+
+  const prompt = `You are an expert Indian medical educator creating high-yield MCQs for FMGE and NEET PG aspirants.
+
+Parameters:
+- Subject: ${cfg.subject}
+- Exam Style: ${cfg.examStyle}
+- Difficulty: ${cfg.difficulty}
+- Exact Number of Questions: ${count}
+
+RECENT QUESTION TREND & FRAMING BASIS:
+- ${trendGuidance}
+${customTrend ? `- Additional Recent Recall / Pattern Focus: ${customTrend}` : ''}
+${pyqTabNotes ? `- Student's Saved Recent PYQ Focus Notes (use ONLY to decide what style/topics to emphasize, NOT as factual override if Book-Only mode is on):\n${pyqTabNotes}` : ''}
+
+FACTUAL GROUNDING RULES:
+${strictInstruction}
+
+${sourceMode === 'notes' && notes ? `USER NOTES:\n"""\n${notes}\n"""` : ''}
+
+Return strictly valid JSON with an array of exactly ${count} questions. Each question must have:
+- "question": string (clear clinical vignette or stem matching the Recent Question Trend above)
+- "options": array of exactly 4 strings (do not prefix with A/B/C/D)
+- "correctIndex": integer (0, 1, 2, or 3)
+- "explanation": string (concise, high-yield explanation covering why the right option is correct and why distractors are wrong)
+- "bookReference": string (Chapter / Section / Page from the uploaded book if using a book, otherwise high-yield topic tag)`;
+
+  parts.push({ text: prompt });
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              questions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    question: { type: 'STRING' },
+                    options: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' }
+                    },
+                    correctIndex: { type: 'INTEGER' },
+                    explanation: { type: 'STRING' },
+                    bookReference: { type: 'STRING' }
+                  },
+                  required: ['question', 'options', 'correctIndex', 'explanation', 'bookReference']
+                }
+              }
+            },
+            required: ['questions']
+          }
+        }
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data?.error?.message || `Gemini API Error (${response.status})`);
+    }
+
+    let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(rawText);
+    const qs = (parsed.questions || []).filter(q =>
+      q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex <= 3
+    );
+
+    if (qs.length === 0) {
+      throw new Error('Model returned an empty or malformed question list. Please try again.');
+    }
+
+    state.activeQuiz = {
+      title: sourceMode === 'book' && selectedBook
+        ? `${selectedBook.title} • ${cfg.examStyle}`
+        : `${cfg.subject} • ${cfg.examStyle}`,
+      questions: qs,
+      answers: {},
+      currentIndex: 0,
+      finished: false,
+      retryMode: false,
+      recordedStats: false
+    };
+    saveState();
+  } catch (err) {
+    quizError = err.message || 'Failed to generate quiz. Check your API key, PDF size (<50 MB), and internet connection.';
+  } finally {
+    quizLoading = false;
+    render();
+  }
+}
+
+function launchSampleDemoQuiz() {
+  state.activeQuiz = {
+    title: 'Demo Clinical Vignettes • NEET PG / FMGE',
+    questions: [
+      {
+        question: 'A 58-year-old man with chronic alcoholism presents with confusion, ophthalmoplegia (bilateral lateral rectus palsy), and ataxia. Before administering 5% dextrose IV, which vitamin must be given first to prevent worsening of his neurological status?',
+        options: ['Pyridoxine (Vitamin B6)', 'Thiamine (Vitamin B1)', 'Cyanocobalamin (Vitamin B12)', 'Niacin (Vitamin B3)'],
+        correctIndex: 1,
+        explanation: 'This patient has the classic triad of Wernicke encephalopathy (confusion, ophthalmoplegia, ataxia) caused by thiamine (B1) deficiency. Giving glucose before thiamine depletes remaining thiamine via pyruvate dehydrogenase and precipitates or worsens Wernicke encephalopathy.',
+        bookReference: 'Demo Clinical Pearl • Neurology / Nutrition'
+      },
+      {
+        question: 'A 24-year-old pregnant woman in her third trimester presents with painless, bright red vaginal bleeding after intercourse. Fetal heart rate is 142/min and uterus is soft and non-tender. What is the next best step?',
+        options: ['Immediate digital per-vaginal examination', 'Transabdominal ultrasound for placental localization', 'Immediate oxytocin induction', 'Emergency amniotomy'],
+        correctIndex: 1,
+        explanation: 'Painless bright red bleeding in late pregnancy with a soft, non-tender uterus suggests placenta previa. Digital vaginal examination is strictly contraindicated until placenta previa is ruled out by ultrasound.',
+        bookReference: 'Demo Clinical Pearl • Antepartum Hemorrhage'
+      },
+      {
+        question: 'A 32-year-old woman presents with heat intolerance, palpitations, weight loss, and exophthalmos. Serum TSH is <0.01 mIU/L and free T4 is elevated. Which autoantibody is directly responsible for stimulating the thyroid gland in this condition?',
+        options: ['Anti-thyroid peroxidase (Anti-TPO)', 'TSH-receptor stimulating immunoglobulin (TSI)', 'Anti-thyroglobulin antibody', 'Anti-dsDNA antibody'],
+        correctIndex: 1,
+        explanation: 'Graves disease is a Type II hypersensitivity reaction driven by TSH-receptor stimulating antibodies (TSI) that mimic TSH and cause autonomous thyroid hormone synthesis and release.',
+        bookReference: 'Demo Clinical Pearl • Endocrine Pathology'
+      }
+    ],
+    answers: {},
+    currentIndex: 0,
+    finished: false,
+    retryMode: false,
+    recordedStats: false
+  };
+  saveState();
+  render();
+}
+
+function renderActiveQuizRunner() {
+  const quiz = state.activeQuiz;
+  const total = quiz.questions.length;
+  const answeredCount = Object.keys(quiz.answers).length;
+
+  if (quiz.finished) {
+    return renderQuizSummary(quiz);
+  }
+
+  const viewMode = state.quizConfig.viewMode || 'single';
+
+  return `
+    <div class="space-y-4">
+      <!-- Top Quiz Bar -->
+      <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm">
+        <button onclick="exitQuiz()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">&larr; Exit</button>
+        <div class="text-center min-w-0">
+          <div class="text-xs font-bold truncate">${escapeHtml(quiz.title)}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">${answeredCount}/${total} answered</div>
+        </div>
+        <button onclick="toggleQuizViewMode()" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-xs font-bold shrink-0">
+          ${viewMode === 'single' ? 'List View' : '1-by-1'}
+        </button>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div class="h-full rounded-full bg-indigo-500 transition-all" style="width:${Math.round((answeredCount / total) * 100)}%"></div>
+      </div>
+
+      ${viewMode === 'single' ? renderSingleQuestionCard(quiz) : renderListQuestions(quiz)}
+
+      <!-- Finish Button -->
+      <button onclick="finishQuiz()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm">
+        ${answeredCount === total ? 'View Score Summary' : `Finish Quiz (${answeredCount}/${total} answered)`}
+      </button>
+    </div>
+  `;
+}
+
+function renderSingleQuestionCard(quiz) {
+  const idx = quiz.currentIndex;
+  const q = quiz.questions[idx];
+  const total = quiz.questions.length;
+  const selected = quiz.answers[idx];
+  const hasAnswered = selected !== undefined;
+
+  return `
+    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-4">
+      <div class="flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400">
+        <span>Question ${idx + 1} of ${total}</span>
+        ${quiz.retryMode ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Retry Wrong</span>' : ''}
+      </div>
+
+      <p class="text-sm sm:text-base font-semibold leading-relaxed">${escapeHtml(q.question)}</p>
+
+      <div class="space-y-2.5">
+        ${q.options.map((opt, optIdx) => renderOptionBtn(idx, optIdx, opt, selected, q.correctIndex)).join('')}
+      </div>
+
+      ${hasAnswered ? `
+        <div class="p-3.5 rounded-xl ${selected === q.correctIndex ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800'} space-y-1.5">
+          <div class="text-xs font-extrabold ${selected === q.correctIndex ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}">
+            ${selected === q.correctIndex ? 'Correct!' : 'Incorrect — Correct Answer: ' + ['A', 'B', 'C', 'D'][q.correctIndex]}
+          </div>
+          <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-300">${escapeHtml(q.explanation)}</p>
+          ${q.bookReference ? `<div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Source Ref: ${escapeHtml(q.bookReference)}</div>` : ''}
+        </div>
+      ` : ''}
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button onclick="moveQuizIndex(-1)" ${idx === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 text-xs font-bold">
+          &larr; Previous
+        </button>
+        <button onclick="moveQuizIndex(1)" ${idx === total - 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 text-white disabled:opacity-40 text-xs font-bold">
+          Next &rarr;
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderListQuestions(quiz) {
+  return `
+    <div class="space-y-4">
+      ${quiz.questions.map((q, idx) => {
+        const selected = quiz.answers[idx];
+        const hasAnswered = selected !== undefined;
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Question ${idx + 1}</div>
+            <p class="text-sm font-semibold leading-relaxed">${escapeHtml(q.question)}</p>
+            <div class="space-y-2">
+              ${q.options.map((opt, optIdx) => renderOptionBtn(idx, optIdx, opt, selected, q.correctIndex)).join('')}
+            </div>
+            ${hasAnswered ? `
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed space-y-1">
+                <div>
+                  <strong class="${selected === q.correctIndex ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                    ${selected === q.correctIndex ? 'Correct' : 'Answer: ' + ['A', 'B', 'C', 'D'][q.correctIndex]} &bull;
+                  </strong>
+                  ${escapeHtml(q.explanation)}
+                </div>
+                ${q.bookReference ? `<div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Source Ref: ${escapeHtml(q.bookReference)}</div>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderOptionBtn(qIdx, optIdx, optText, selected, correctIdx) {
+  const letters = ['A', 'B', 'C', 'D'];
+  const hasAnswered = selected !== undefined;
+  let cls = 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-indigo-400';
+
+  if (hasAnswered) {
+    if (optIdx === correctIdx) {
+      cls = 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200';
+    } else if (optIdx === selected && selected !== correctIdx) {
+      cls = 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200';
+    } else {
+      cls = 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-70';
+    }
+  }
+
+  return `
+    <button
+      onclick="selectQuizOption(${qIdx}, ${optIdx})"
+      ${hasAnswered ? 'disabled' : ''}
+      class="w-full text-left p-3 rounded-xl border text-xs sm:text-sm font-medium flex items-start gap-2.5 transition ${cls}"
+    >
+      <span class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+        ${letters[optIdx]}
+      </span>
+      <span class="flex-1 leading-snug">${escapeHtml(optText)}</span>
+    </button>
+  `;
+}
+
+function selectQuizOption(qIdx, optIdx) {
+  if (!state.activeQuiz) return;
+  if (state.activeQuiz.answers[qIdx] !== undefined) return;
+  state.activeQuiz.answers[qIdx] = optIdx;
+  saveState();
+  render();
+}
+
+function moveQuizIndex(delta) {
+  if (!state.activeQuiz) return;
+  const max = state.activeQuiz.questions.length - 1;
+  state.activeQuiz.currentIndex = Math.max(0, Math.min(max, state.activeQuiz.currentIndex + delta));
+  saveState();
+  render();
+}
+
+function toggleQuizViewMode() {
+  state.quizConfig.viewMode = state.quizConfig.viewMode === 'single' ? 'list' : 'single';
+  saveState();
+  render();
+}
+
+function finishQuiz() {
+  const quiz = state.activeQuiz;
+  if (!quiz) return;
+  quiz.finished = true;
+
+  if (!quiz.recordedStats && !quiz.retryMode) {
+    let correct = 0;
+    quiz.questions.forEach((q, i) => {
+      if (quiz.answers[i] === q.correctIndex) correct++;
+    });
+    state.quizStats.totalTaken += 1;
+    state.quizStats.totalQuestions += quiz.questions.length;
+    state.quizStats.totalCorrect += correct;
+    quiz.recordedStats = true;
+  }
+
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderQuizSummary(quiz) {
+  const total = quiz.questions.length;
+  let correct = 0;
+  const wrongIndices = [];
+  quiz.questions.forEach((q, i) => {
+    if (quiz.answers[i] === q.correctIndex) correct++;
+    else wrongIndices.push(i);
+  });
+  const pct = total ? Math.round((correct / total) * 100) : 0;
+
+  return `
+    <div class="space-y-4">
+      <div class="rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-700 text-white p-6 text-center shadow-lg">
+        <div class="text-xs font-bold uppercase tracking-wider text-indigo-100">Quiz Summary</div>
+        <div class="text-5xl font-black mt-2">${pct}%</div>
+        <div class="text-sm font-semibold mt-1">${correct} / ${total} Correct</div>
+
+        <div class="grid grid-cols-2 gap-3 mt-5">
+          <div class="rounded-xl bg-white/15 p-3">
+            <div class="text-xs text-indigo-100">Correct</div>
+            <div class="text-xl font-extrabold text-emerald-300">${correct}</div>
+          </div>
+          <div class="rounded-xl bg-white/15 p-3">
+            <div class="text-xs text-indigo-100">Wrong / Skipped</div>
+            <div class="text-xl font-extrabold text-rose-200">${wrongIndices.length}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        ${wrongIndices.length > 0 ? `
+          <button onclick="retryWrongQuestions()" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow-sm">
+            Retry Wrong Questions (${wrongIndices.length})
+          </button>
+        ` : `
+          <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            Flawless! 100% accuracy on this set.
+          </div>
+        `}
+
+        <button onclick="reviewQuizQuestions()" class="w-full py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-bold">
+          Review Explanations
+        </button>
+
+        <button onclick="exitQuiz()" class="w-full py-3 rounded-xl bg-indigo-600 text-white text-sm font-bold">
+          Create New Quiz
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function retryWrongQuestions() {
+  const quiz = state.activeQuiz;
+  if (!quiz) return;
+  const wrongQs = quiz.questions.filter((q, i) => quiz.answers[i] !== q.correctIndex);
+  if (wrongQs.length === 0) return;
+
+  state.activeQuiz = {
+    title: 'Retry Wrong • ' + quiz.title,
+    questions: wrongQs,
+    answers: {},
+    currentIndex: 0,
+    finished: false,
+    retryMode: true,
+    recordedStats: true
+  };
+  saveState();
+  render();
+}
+
+function reviewQuizQuestions() {
+  if (!state.activeQuiz) return;
+  state.activeQuiz.finished = false;
+  state.quizConfig.viewMode = 'list';
+  saveState();
+  render();
+}
+
+function exitQuiz() {
+  state.activeQuiz = null;
+  saveState();
+  render();
+}
+
+// ============================================================================
+// 10. SETTINGS, BACKUP & iOS ADD TO HOME SCREEN MODAL
+// ============================================================================
+function openModal(innerHtml) {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  root.innerHTML = `
+    <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4">
+      <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl max-h-[85dvh] overflow-y-auto">
+        ${innerHtml}
+      </div>
+    </div>
+  `;
+  root.classList.remove('hidden');
+}
+
+function closeModal() {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  root.classList.add('hidden');
+  root.innerHTML = '';
+}
+
+function openSettingsModal() {
+  const models = [
+    { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Recommended)' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fastest)' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+  ];
+
+  openModal(`
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-extrabold">Settings &amp; Data Backup</h3>
+      <button onclick="closeModal()" class="text-xs font-bold text-slate-500">Close</button>
+    </div>
+
+    <div class="mt-4 space-y-4">
+      <div>
+        <label class="block text-xs font-bold mb-1">Gemini API Key</label>
+        <input id="set-api-key" type="password" value="${escapeHtml(state.geminiApiKey || '')}" placeholder="AIza..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"/>
+        <p class="text-[11px] text-slate-500 mt-1">Get a free key from Google AI Studio. Stored only on your device.</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Gemini Model</label>
+        <select id="set-gemini-model" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          ${models.map(m => `<option value="${m.id}" ${state.geminiModel === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+        </select>
+      </div>
+
+      <button onclick="saveSettingsModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save AI Settings</button>
+
+      <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
+        <div class="text-xs font-bold">Backup &amp; Restore Progress</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportJsonBackup()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Export JSON</button>
+          <label class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-center cursor-pointer">
+            Import JSON
+            <input type="file" accept="application/json" onchange="importJsonBackup(event)" class="hidden"/>
+          </label>
+        </div>
+        <button onclick="confirmResetAll()" class="w-full py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-bold">Reset All Data</button>
+      </div>
+    </div>
+  `);
+}
+
+function saveSettingsModal() {
+  state.geminiApiKey = (document.getElementById('set-api-key')?.value || '').trim();
+  state.geminiModel = document.getElementById('set-gemini-model')?.value || 'gemini-3.6-flash';
+  saveState();
+  closeModal();
+  render();
+  showToast('Settings saved');
+}
+
+function exportJsonBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `medprep19-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Backup exported');
+}
+
+function importJsonBackup(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || !parsed.subjects || !parsed.pyqs) {
+        throw new Error('Invalid backup file');
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      state = loadState();
+      closeModal();
+      render();
+      showToast('Progress restored!');
+    } catch (e) {
+      showToast('Invalid JSON backup file');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function confirmResetAll() {
+  if (confirm('Erase all subjects, PYQs, profile, and settings? This cannot be undone.')) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = createDefaultState();
+    saveState();
+    closeModal();
+    render();
+    showToast('All data reset');
+  }
+}
+
+function openInstallModal() {
+  openModal(`
+    <h3 class="text-base font-extrabold">Add MedPrep 19 to iPhone Home Screen</h3>
+    <ol class="mt-3 space-y-2.5 text-xs text-slate-600 dark:text-slate-300 list-decimal pl-4">
+      <li>Open this app in <strong>Safari</strong> on your iPhone (not inside an in-app browser).</li>
+      <li>Tap the <strong>Share</strong> icon (square with upward arrow) at the bottom of Safari.</li>
+      <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+      <li>Tap <strong>Add</strong> in the top-right corner to launch it full-screen like a native app!</li>
+    </ol>
+    <button onclick="closeModal()" class="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Got it</button>
+  `);
+}
+
+// ============================================================================
+// 11. PWA SETUP (DYNAMIC iOS ICON & MANIFEST)
+// ============================================================================
+function setupPwaAssets() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 180;
+    canvas.height = 180;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 180, 180);
+    grad.addColorStop(0, '#4f46e5');
+    grad.addColorStop(1, '#06b6d4');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 180, 180);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(76, 40, 28, 100);
+    ctx.fillRect(40, 76, 100, 28);
+
+    const pngUrl = canvas.toDataURL('image/png');
+    const appleIcon = document.createElement('link');
+    appleIcon.rel = 'apple-touch-icon';
+    appleIcon.href = pngUrl;
+    document.head.appendChild(appleIcon);
+
+    const manifest = {
+      name: 'MedPrep 19 — FMGE & NEET PG',
+      short_name: 'MedPrep 19',
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#020617',
+      theme_color: '#4f46e5',
+      icons: [{ src: pngUrl, sizes: '180x180', type: 'image/png' }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    manifestLink.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(manifestLink);
+  } catch (e) {}
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (isIos && !isStandalone) {
+    document.getElementById('btn-install-ios')?.classList.remove('hidden');
+  }
+}
+
+// ============================================================================
+// 12. INIT
+// ============================================================================
+setupPwaAssets();
+render();
+loadBooksVault().then(() => {
+  if (state.activeTab === 'quiz') render();
+});
+</script>
+</body>
+</html>
+```
