@@ -1,17 +1,3 @@
-I have updated **only the Question Maker** (while keeping your **Profile section**, **Journey / 19 Subjects**, **PYQs**, **Theme**, and **iPhone PWA** features completely unchanged) to add:
-
-1. **Gold Standard Book Vault (Upload & Book-Only Mode):**
-   - Upload your Gold Standard Book (**PDF up to 50 MB / 1,000 pages per file**, or **TXT/MD** notes) right inside **Question Maker**.
-   - Books are stored permanently on your iPhone using **IndexedDB** (not cleared on refresh), so you upload once and practice anytime without re-uploading.
-   - Select **Gold Standard Book Only** to force Gemini to generate MCQs **strictly and exclusively from that uploaded book** (zero outside hallucinations) and cite the chapter/page/section in every explanation.
-   - *(Note on huge whole textbooks: Because this is a zero-server single-file iPhone app and Gemini caps individual PDFs at **50 MB / 1,000 pages**, if you have a massive 200 MB textbook like full Robbins or Harrison, split it into chapter/system PDFs under 50 MB each—or if you ever want a dedicated cloud server for 500 MB+ single PDFs later, we can pair this with a backend.)*
-
-2. **Recent Exam Question Trend Basis (2024–2026):**
-   - Choose a **Recent Exam Trend Profile** (**NEET PG**, **FMGE**, or **INI-CET** 2024–2026 framing styles—e.g., *Next best step in management*, *integrated clinical vignettes*, *multi-concept mechanisms*, *named signs/DOC*).
-   - Optionally pull in your own **PYQs Tab Notes** for that subject + paste/type **Recent Recall / Pattern Notes** (e.g., *"Focus on staging, ECG clues, and contraindications"*), so the AI frames questions the way recent exams ask them while pulling **100% of medical facts strictly from your Gold Standard Book**.
-
-Here is your complete updated `index.html`:
-
 ```html
 <!DOCTYPE html>
 <html lang="en" class="dark">
